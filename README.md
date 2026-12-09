@@ -40,54 +40,57 @@ Aplicación Full Stack MERN (MongoDB, Express, React, Node.js) que implementa un
 - **React** - Librería UI
 - **React Router** - Navegación
 - **Context API** - Gestión de estado
-- **Axios** - Cliente HTTP
+- **Fetch** - Consumo de la API
+- **jwt-decode** - Lectura del token en el cliente
 - **Vite** - Build tool
 
 ## Estructura del Proyecto
 
 ```
-appHibridas-parcial-1-main/
-├── backend/
-│   ├── auth/
-│   │   ├── User.js (Modelo)
-│   │   ├── authController.js
-│   │   ├── authMiddleware.js
-│   │   └── authRouter.js
-│   ├── models/
-│   │   ├── Genre.js
-│   │   └── Movie.js
-│   ├── controllers/
-│   │   ├── GenreController.js
-│   │   └── MovieController.js
-│   ├── routes/
-│   │   ├── index.js
-│   │   ├── genreRouter.js
-│   │   └── movieRoutes.js
-│   ├── config/
-│   │   └── db.js
-│   ├── index.js (Servidor principal)
-│   ├── package.json
-│   └── .env
-├── frontend/
-│   ├── src/
-│   │   ├── context/
-│   │   │   └── AuthContext.jsx
-│   │   ├── pages/
-│   │   │   ├── Login.jsx
-│   │   │   ├── Register.jsx
-│   │   │   └── Home.jsx
-│   │   ├── services/
-│   │   │   └── apiService.js
-│   │   ├── styles/
-│   │   │   ├── index.css
-│   │   │   ├── auth.css
-│   │   │   └── home.css
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   └── package.json
-├── README.md
-├── .gitignore
-└── .env.example
+appHibridas-parcial-1/
+├── config/
+│   └── db.js
+├── controllers/
+│   ├── AuthController.js
+│   ├── GenreController.js
+│   └── MovieController.js
+├── middlewares/
+│   └── authMiddleware.js
+├── models/
+│   ├── Genre.js
+│   ├── Movie.js
+│   └── User.js
+├── routes/
+│   ├── index.js
+│   ├── authRouter.js
+│   ├── genreRouter.js
+│   └── movieRouter.js
+├── public/
+│   ├── index.html
+│   └── styles.css
+├── index.js (Servidor principal)
+├── package.json
+├── .env.example
+└── frontend/
+    ├── src/
+    │   ├── components/
+    │   │   └── ProtectedRoute.jsx
+    │   ├── context/
+    │   │   └── AuthContext.jsx
+    │   ├── pages/
+    │   │   ├── Login.jsx
+    │   │   ├── Register.jsx
+    │   │   └── Home.jsx
+    │   ├── service/
+    │   │   └── api.js
+    │   ├── styles/
+    │   │   ├── index.css
+    │   │   ├── auth.css
+    │   │   └── home.css
+    │   ├── App.jsx
+    │   └── main.jsx
+    ├── .env.example
+    └── package.json
 ```
 
 ## Instalación y Ejecución
@@ -114,7 +117,7 @@ npm install
 cp .env.example .env
 ```
 
-4. Configura tu `MONGO_URI` y `JWT_SECRET` en el archivo `.env`
+4. Configura `PORT`, `MONGODB_URI` y `SECRET_KEY` en el archivo `.env`
 
 5. Inicia el servidor:
 ```bash
@@ -135,7 +138,9 @@ cd frontend
 npm install
 ```
 
-3. Inicia el servidor de desarrollo:
+3. Crea el archivo `.env` del frontend a partir de `.env.example` (`VITE_API_URL=http://localhost:3000`)
+
+4. Inicia el servidor de desarrollo:
 ```bash
 npm run dev
 ```
@@ -176,7 +181,7 @@ El frontend se ejecutará en `http://localhost:5173`
 - Solo el propietario puede editar/eliminar sus películas
 - Validaciones en backend y frontend
 - Relación con usuarios (createdBy)
-- Timestamps automáticos
+- Fecha de creación (`createdAt`)
 
 ### Géneros
 - CRUD completo
@@ -186,14 +191,14 @@ El frontend se ejecutará en `http://localhost:5173`
 ### Frontend
 - Interfaz responsive
 - Autenticación mediante Context API
-- Interceptores de Axios para incluir JWT automáticamente
+- Función `fetchPrivado` que agrega el JWT en el header Authorization
 - Validaciones en formularios
 - Rutas protegidas
 
 ## Validaciones
 
 ### Backend
-- Email único y validado
+- Email único
 - Contraseña mínimo 6 caracteres
 - Campos obligatorios en películas y géneros
 - Autorización: solo propietarios pueden editar/eliminar
@@ -218,9 +223,8 @@ El frontend se ejecutará en `http://localhost:5173`
 
 - El proyecto usa ES6 modules
 - CORS está configurado para desarrollo local
-- Las contraseñas se hashean automáticamente con bcrypt
-- JWT se almacena en localStorage del cliente
-- El interceptor de Axios añade el JWT automáticamente a cada solicitud
+- Las contraseñas se hashean con bcrypt en el registro
+- JWT se almacena en sessionStorage del cliente
 - Node.js en modo watch para desarrollo (reinicia automáticamente con cambios)
 
 ## Contacto

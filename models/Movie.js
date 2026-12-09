@@ -44,9 +44,17 @@ const movieSchema = new mongoose.Schema(
         active: {
             type: Boolean,
             default: true
+        },
+        createdBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+            required: [true, 'El usuario creador es obligatorio']
+        },
+        createdAt: {
+            type: Date,
+            default: Date.now
         }
-    },
-    { timestamps: true }
+    }
 );
 
 const Movie = mongoose.model('movie', movieSchema);

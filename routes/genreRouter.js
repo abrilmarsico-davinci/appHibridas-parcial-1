@@ -1,16 +1,16 @@
 import { Router } from 'express';
 import GenreController from '../controllers/GenreController.js';
+import authMiddleware from '../middlewares/authMiddleware.js';
 
 const router = Router();
 const controller = new GenreController();
 
-// Rutas principales CRUD
-router.get('/', controller.getAll.bind(controller));
-router.get('/search', controller.searchByName.bind(controller)); // Búsqueda por nombre
-router.get('/filter/active', controller.filterByActive.bind(controller)); // Filtro por estado
-router.get('/:id', controller.getById.bind(controller));
-router.post('/', controller.create.bind(controller));
-router.put('/:id', controller.update.bind(controller));
-router.delete('/:id', controller.delete.bind(controller));
+router.get('/', controller.getAll);
+router.get('/search', controller.searchByName); // Búsqueda por nombre
+router.get('/filter/active', controller.filterByActive); // Filtro por estado
+router.get('/:id', controller.getById);
+router.post('/', authMiddleware, controller.create);
+router.put('/:id', authMiddleware, controller.update);
+router.delete('/:id', authMiddleware, controller.delete);
 
 export default router;

@@ -20,7 +20,7 @@ const Login = () => {
       await login(email, password);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.message || 'Error en el login');
+      setError(err.message || 'Error en el login');
     } finally {
       setLoading(false);
     }
