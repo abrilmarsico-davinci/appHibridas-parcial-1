@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { registrarUsuario } from '../service/api.js';
 import '../styles/auth.css';
 
 const Register = () => {
@@ -11,7 +12,7 @@ const Register = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { register } = useAuth();
+  const { login } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,10 +31,12 @@ const Register = () => {
     setLoading(true);
 
     try {
-      await register(email, password, name);
+      await registrarUsuario(name, email, password);
+      // Una vez registrado, iniciamos sesión con los mismos datos
+      await login(email, password);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.message || 'Error en el registro');
+      setError(err.message || 'Error en el registro');
     } finally {
       setLoading(false);
     }

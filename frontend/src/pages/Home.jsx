@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { moviesAPI, genresAPI } from '../services/apiService';
+import { obtenerPeliculas, obtenerGeneros } from '../service/api.js';
 import '../styles/home.css';
 
 const Home = () => {
@@ -12,12 +12,10 @@ const Home = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [moviesRes, genresRes] = await Promise.all([
-          moviesAPI.getAll(),
-          genresAPI.getAll()
-        ]);
-        setMovies(moviesRes.data.data);
-        setGenres(genresRes.data.data);
+        const moviesRes = await obtenerPeliculas();
+        const genresRes = await obtenerGeneros();
+        setMovies(moviesRes.data);
+        setGenres(genresRes.data);
       } catch (error) {
         console.error('Error cargando datos:', error);
       } finally {

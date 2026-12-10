@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import Genre from '../models/Genre.js';
 import Movie from '../models/Movie.js';
 
@@ -8,16 +9,13 @@ class GenreController {
                 .select('name description createdAt');
 
             res.json({
-                success: true,
-                message: 'Géneros obtenidos exitosamente',
-                data: genres,
-                count: genres.length
+                message: 'success',
+                data: genres
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
-                success: false,
-                message: 'Error al obtener los géneros',
-                error: error.message
+                message: 'Error al obtener los géneros'
             });
         }
     }
@@ -26,9 +24,8 @@ class GenreController {
         try {
             const { id } = req.params;
 
-            if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+            if (!mongoose.isValidObjectId(id)) {
                 return res.status(400).json({
-                    success: false,
                     message: 'ID inválido'
                 });
             }
@@ -37,21 +34,18 @@ class GenreController {
 
             if (!genre) {
                 return res.status(404).json({
-                    success: false,
                     message: 'Género no encontrado'
                 });
             }
 
             res.json({
-                success: true,
-                message: 'Género obtenido exitosamente',
+                message: 'success',
                 data: genre
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
-                success: false,
-                message: 'Error al obtener el género',
-                error: error.message
+                message: 'Error al obtener el género'
             });
         }
     }
@@ -60,20 +54,20 @@ class GenreController {
         try {
             const { name, description } = req.body;
 
-            if (!name || name.trim() === '') {
+            if (!name || typeof name != 'string' || !name.trim()) {
                 return res.status(400).json({
-                    success: false,
                     message: 'El nombre del género es obligatorio'
                 });
             }
 
-            const existingGenre = await Genre.findOne({ 
-                name: { $regex: `^${name}$`, $options: 'i' } 
-            });
+            // Verificamos que no exista otro género con el mismo nombre (sin importar mayúsculas)
+            const genres = await Genre.find();
+            const existingGenre = genres.find(
+                (genre) => genre.name.toLowerCase() === name.trim().toLowerCase()
+            );
 
             if (existingGenre) {
                 return res.status(400).json({
-                    success: false,
                     message: 'El género ya existe'
                 });
             }
@@ -84,15 +78,13 @@ class GenreController {
             });
 
             res.status(201).json({
-                success: true,
-                message: 'Género creado exitosamente',
+                message: 'success',
                 data: genre
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
-                success: false,
-                message: 'Error al crear el género',
-                error: error.message
+                message: 'Error al crear el género'
             });
         }
     }
@@ -102,9 +94,8 @@ class GenreController {
             const { id } = req.params;
             const { name, description, active } = req.body;
 
-            if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+            if (!mongoose.isValidObjectId(id)) {
                 return res.status(400).json({
-                    success: false,
                     message: 'ID inválido'
                 });
             }
@@ -116,7 +107,6 @@ class GenreController {
 
             if (Object.keys(updateData).length === 0) {
                 return res.status(400).json({
-                    success: false,
                     message: 'Proporcione al menos un campo para actualizar'
                 });
             }
@@ -129,21 +119,18 @@ class GenreController {
 
             if (!genre) {
                 return res.status(404).json({
-                    success: false,
                     message: 'Género no encontrado'
                 });
             }
 
             res.json({
-                success: true,
-                message: 'Género actualizado exitosamente',
+                message: 'success',
                 data: genre
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
-                success: false,
-                message: 'Error al actualizar el género',
-                error: error.message
+                message: 'Error al actualizar el género'
             });
         }
     }
@@ -152,18 +139,17 @@ class GenreController {
         try {
             const { id } = req.params;
 
-            if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+            if (!mongoose.isValidObjectId(id)) {
                 return res.status(400).json({
-                    success: false,
                     message: 'ID inválido'
                 });
             }
 
+            // No permitimos borrar un género que tenga películas asociadas
             const moviesWithGenre = await Movie.find({ genre: id });
 
             if (moviesWithGenre.length > 0) {
                 return res.status(400).json({
-                    success: false,
                     message: `No se puede eliminar el género. Hay ${moviesWithGenre.length} película(s) asociada(s)`
                 });
             }
@@ -172,20 +158,17 @@ class GenreController {
 
             if (!genre) {
                 return res.status(404).json({
-                    success: false,
                     message: 'Género no encontrado'
                 });
             }
 
             res.json({
-                success: true,
-                message: 'Género eliminado exitosamente'
+                message: 'success'
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
-                success: false,
-                message: 'Error al eliminar el género',
-                error: error.message
+                message: 'Error al eliminar el género'
             });
         }
     }
@@ -196,27 +179,23 @@ class GenreController {
 
             if (!name || name.trim() === '') {
                 return res.status(400).json({
-                    success: false,
                     message: 'El parámetro "name" es obligatorio'
                 });
             }
 
-            const genres = await Genre.find({
-                name: { $regex: name, $options: 'i' },
-                active: true
-            });
+            const genres = await Genre.find({ active: true });
+            const result = genres.filter(
+                (genre) => genre.name.toLowerCase().includes(name.trim().toLowerCase())
+            );
 
             res.json({
-                success: true,
-                message: 'Búsqueda realizada exitosamente',
-                data: genres,
-                count: genres.length
+                message: 'success',
+                data: result
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
-                success: false,
-                message: 'Error en la búsqueda',
-                error: error.message
+                message: 'Error en la búsqueda'
             });
         }
     }
@@ -227,7 +206,6 @@ class GenreController {
 
             if (active === undefined) {
                 return res.status(400).json({
-                    success: false,
                     message: 'El parámetro "active" es obligatorio (true o false)'
                 });
             }
@@ -236,16 +214,13 @@ class GenreController {
             const genres = await Genre.find({ active: isActive });
 
             res.json({
-                success: true,
-                message: 'Filtro aplicado exitosamente',
-                data: genres,
-                count: genres.length
+                message: 'success',
+                data: genres
             });
         } catch (error) {
+            console.error(error);
             res.status(500).json({
-                success: false,
-                message: 'Error en el filtro',
-                error: error.message
+                message: 'Error en el filtro'
             });
         }
     }
