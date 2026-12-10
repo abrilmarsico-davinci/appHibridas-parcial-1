@@ -27,10 +27,10 @@
                             <a href="/api/genres" class="btn btn-primary">
                                 <span class="badge info">GET</span> Obtener todos
                             </a>
-                            <a href="/api/genres/search?name=" class="btn btn-primary">
+                            <a href="/api/genres?name=dra" class="btn btn-primary">
                                 <span class="badge info">GET</span> Buscar por nombre
                             </a>
-                            <a href="/api/genres/filter/active?active=true" class="btn btn-primary">
+                            <a href="/api/genres?active=true" class="btn btn-primary">
                                 <span class="badge info">GET</span> Filtrar activos
                             </a>
                         </div>
@@ -47,10 +47,10 @@
                             <a href="/api/movies" class="btn btn-danger">
                                 <span class="badge info">GET</span> Obtener todas
                             </a>
-                            <a href="/api/movies/search?title=" class="btn btn-danger">
+                            <a href="/api/movies?title=matrix" class="btn btn-danger">
                                 <span class="badge info">GET</span> Buscar por título
                             </a>
-                            <a href="/api/movies/filter/year?year=" class="btn btn-danger">
+                            <a href="/api/movies?year=2014" class="btn btn-danger">
                                 <span class="badge info">GET</span> Filtrar por año
                             </a>
                         </div>
@@ -67,6 +67,8 @@
                     <ul>
                         <li><code>/api/genres</code> - Gestión de géneros</li>
                         <li><code>/api/movies</code> - Gestión de películas</li>
+                        <li><code>/api/auth</code> - Registro, login y perfil (JWT)</li>
+                        <li><code>/api/users</code> - Gestión de usuarios (solo admin)</li>
                     </ul>
                     <h3>Métodos HTTP:</h3>
                     <ul>

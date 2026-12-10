@@ -1,62 +1,83 @@
-import { createContext, useState, useContext, useEffect } from 'react';
-import { authAPI } from '../services/apiService';
+import { createContext, useState, useContext } from 'react';
+import { jwtDecode } from 'jwt-decode';
+import { iniciarSesion } from '../service/api.js';
 
 const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token'));
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (token) {
-      authAPI.getMe()
-        .then((response) => {
-          setUser(response.data.user);
-        })
-        .catch(() => {
-          localStorage.removeItem('token');
-          setToken(null);
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
+function obtenerSesion(token) {
+    if (!token) {
+        return { token: null, user: null };
     }
-  }, [token]);
 
-  const login = async (email, password) => {
-    const response = await authAPI.login(email, password);
-    localStorage.setItem('token', response.data.token);
-    setToken(response.data.token);
-    setUser(response.data.user);
-    return response.data;
-  };
+    try {
+        const payload = jwtDecode(token);
 
-  const register = async (email, password, name) => {
-    const response = await authAPI.register(email, password, name);
-    localStorage.setItem('token', response.data.token);
-    setToken(response.data.token);
-    setUser(response.data.user);
-    return response.data;
-  };
+        // Si el token no tiene vencimiento o ya venció, no hay sesión
+        if (!payload.exp || payload.exp * 1000 <= Date.now()) {
+            return { token: null, user: null };
+        }
 
-  const logout = () => {
-    localStorage.removeItem('token');
-    setToken(null);
-    setUser(null);
-  };
+        const user = {
+            id: payload.id,
+            name: payload.name,
+            role: payload.role
+        };
+        return { token, user };
+    } catch (error) {
+        console.error(error);
+        return { token: null, user: null };
+    }
+}
 
-  return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, loading }}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
+function restaurarSesion() {
+    const token = sessionStorage.getItem('token');
+    const sesion = obtenerSesion(token);
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth debe ser usado dentro de AuthProvider');
-  }
-  return context;
-};
+    if (!sesion.token) {
+        sessionStorage.removeItem('token');
+    }
+
+    return sesion;
+}
+
+export function AuthProvider({ children }) {
+    const [sesion, setSesion] = useState(restaurarSesion);
+
+    async function login(email, password) {
+        const data = await iniciarSesion(email, password);
+        if (!data.token) {
+            throw new Error('No se recibió el token de la API');
+        }
+
+        const nuevaSesion = obtenerSesion(data.token);
+        if (!nuevaSesion.token) {
+            throw new Error('El token es inválido o está vencido');
+        }
+
+        sessionStorage.setItem('token', nuevaSesion.token);
+        setSesion(nuevaSesion);
+        return nuevaSesion.user;
+    }
+
+    function logout() {
+        sessionStorage.removeItem('token');
+        setSesion({ token: null, user: null });
+    }
+
+    return (
+        <AuthContext.Provider value={{
+            token: sesion.token,
+            user: sesion.user,
+            autenticado: Boolean(sesion.token && sesion.user),
+            esAdmin: sesion.user?.role === 'admin',
+            login,
+            logout
+        }}>
+            {children}
+        </AuthContext.Provider>
+    );
+}
+
+export function useAuth() {
+    return useContext(AuthContext);
+}
