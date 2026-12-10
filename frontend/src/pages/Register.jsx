@@ -2,90 +2,88 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { registrarUsuario } from '../service/api.js';
-import '../styles/auth.css';
+import { validarRegistro } from '../utils/validaciones';
+import FormField from '../components/FormField';
+import Alert from '../components/Alert';
 
-const Register = () => {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-  const { login } = useAuth();
+function Register() {
+    const [valores, setValores] = useState({ name: '', email: '', password: '', confirmPassword: '' });
+    const [errores, setErrores] = useState({});
+    const [mensaje, setMensaje] = useState('');
+    const [cargando, setCargando] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
+    const { login } = useAuth();
+    const navigate = useNavigate();
 
-    if (password !== confirmPassword) {
-      setError('Las contraseñas no coinciden');
-      return;
+    function handleChange(event) {
+        const { name, value } = event.target;
+        setValores({ ...valores, [name]: value });
+        if (errores[name]) {
+            setErrores({ ...errores, [name]: '' });
+        }
     }
 
-    if (password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres');
-      return;
+    async function handleSubmit(event) {
+        event.preventDefault();
+        setMensaje('');
+
+        const erroresValidacion = validarRegistro(valores);
+        setErrores(erroresValidacion);
+        if (Object.keys(erroresValidacion).length > 0) {
+            return;
+        }
+
+        try {
+            setCargando(true);
+            await registrarUsuario(valores.name.trim(), valores.email.trim(), valores.password);
+            // Una vez registrado, iniciamos sesión con los mismos datos
+            await login(valores.email.trim(), valores.password);
+            navigate('/', { replace: true });
+        } catch (error) {
+            setErrores(error.errors || {});
+            setMensaje(error.message);
+        } finally {
+            setCargando(false);
+        }
     }
 
-    setLoading(true);
+    return (
+        <div className="auth-container">
+            <div className="auth-form">
+                <h1>Crear cuenta</h1>
+                <Alert mensaje={mensaje} onCerrar={() => setMensaje('')} />
 
-    try {
-      await registrarUsuario(name, email, password);
-      // Una vez registrado, iniciamos sesión con los mismos datos
-      await login(email, password);
-      navigate('/');
-    } catch (err) {
-      setError(err.message || 'Error en el registro');
-    } finally {
-      setLoading(false);
-    }
-  };
+                <form onSubmit={handleSubmit} noValidate>
+                    <FormField label="Nombre" name="name" error={errores.name}>
+                        <input id="name" name="name" type="text" autoComplete="name" maxLength={50}
+                            value={valores.name} onChange={handleChange} />
+                    </FormField>
 
-  return (
-    <div className="auth-container">
-      <div className="auth-form">
-        <h1>Registrarse</h1>
-        {error && <div className="error-message">{error}</div>}
-        <form onSubmit={handleSubmit}>
-          <input
-            type="text"
-            placeholder="Nombre"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            placeholder="Contraseña"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            placeholder="Confirmar Contraseña"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-          />
-          <button type="submit" disabled={loading}>
-            {loading ? 'Cargando...' : 'Registrarse'}
-          </button>
-        </form>
-        <p>
-          ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
-        </p>
-      </div>
-    </div>
-  );
-};
+                    <FormField label="Email" name="email" error={errores.email}>
+                        <input id="email" name="email" type="email" autoComplete="email" placeholder="nombre@mail.com"
+                            value={valores.email} onChange={handleChange} />
+                    </FormField>
+
+                    <FormField label="Contraseña" name="password" error={errores.password} ayuda="Mínimo 6 caracteres">
+                        <input id="password" name="password" type="password" autoComplete="new-password"
+                            value={valores.password} onChange={handleChange} />
+                    </FormField>
+
+                    <FormField label="Repetir contraseña" name="confirmPassword" error={errores.confirmPassword}>
+                        <input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password"
+                            value={valores.confirmPassword} onChange={handleChange} />
+                    </FormField>
+
+                    <button type="submit" className="btn btn-primary btn-block" disabled={cargando}>
+                        {cargando ? 'Creando cuenta...' : 'Registrarme'}
+                    </button>
+                </form>
+
+                <p className="auth-footer">¿Ya tenés cuenta? <Link to="/login">Iniciá sesión</Link></p>
+                <p className="auth-footer"><Link to="/">Volver al catálogo</Link></p>
+            </div>
+        </div>
+    );
+}
 
 export default Register;

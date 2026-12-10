@@ -1,61 +1,72 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import '../styles/auth.css';
+import { validarLogin } from '../utils/validaciones';
+import FormField from '../components/FormField';
+import Alert from '../components/Alert';
 
-const Login = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-  const { login } = useAuth();
+function Login() {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [errores, setErrores] = useState({});
+    const [mensaje, setMensaje] = useState('');
+    const [cargando, setCargando] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
+    const { login } = useAuth();
+    const navigate = useNavigate();
+    const location = useLocation();
 
-    try {
-      await login(email, password);
-      navigate('/');
-    } catch (err) {
-      setError(err.message || 'Error en el login');
-    } finally {
-      setLoading(false);
+    async function handleSubmit(event) {
+        event.preventDefault();
+        setMensaje('');
+
+        const erroresValidacion = validarLogin({ email, password });
+        setErrores(erroresValidacion);
+        if (Object.keys(erroresValidacion).length > 0) {
+            return;
+        }
+
+        try {
+            setCargando(true);
+            const usuario = await login(email.trim(), password);
+            // Volvemos a la página que pidió el login; si no hay, el admin va a su panel
+            const destino = location.state?.from?.pathname || (usuario.role === 'admin' ? '/admin' : '/');
+            navigate(destino, { replace: true });
+        } catch (error) {
+            setErrores(error.errors || {});
+            setMensaje(error.message);
+        } finally {
+            setCargando(false);
+        }
     }
-  };
 
-  return (
-    <div className="auth-container">
-      <div className="auth-form">
-        <h1>Iniciar Sesión</h1>
-        {error && <div className="error-message">{error}</div>}
-        <form onSubmit={handleSubmit}>
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            placeholder="Contraseña"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          <button type="submit" disabled={loading}>
-            {loading ? 'Cargando...' : 'Ingresar'}
-          </button>
-        </form>
-        <p>
-          ¿No tienes cuenta? <Link to="/register">Registrate</Link>
-        </p>
-      </div>
-    </div>
-  );
-};
+    return (
+        <div className="auth-container">
+            <div className="auth-form">
+                <h1>Iniciar sesión</h1>
+                <Alert mensaje={mensaje} onCerrar={() => setMensaje('')} />
+
+                <form onSubmit={handleSubmit} noValidate>
+                    <FormField label="Email" name="email" error={errores.email}>
+                        <input id="email" type="email" autoComplete="email" placeholder="nombre@mail.com"
+                            value={email} onChange={(e) => setEmail(e.target.value)} />
+                    </FormField>
+
+                    <FormField label="Contraseña" name="password" error={errores.password}>
+                        <input id="password" type="password" autoComplete="current-password"
+                            value={password} onChange={(e) => setPassword(e.target.value)} />
+                    </FormField>
+
+                    <button type="submit" className="btn btn-primary btn-block" disabled={cargando}>
+                        {cargando ? 'Ingresando...' : 'Ingresar'}
+                    </button>
+                </form>
+
+                <p className="auth-footer">¿No tenés cuenta? <Link to="/register">Registrate</Link></p>
+                <p className="auth-footer"><Link to="/">Volver al catálogo</Link></p>
+            </div>
+        </div>
+    );
+}
 
 export default Login;

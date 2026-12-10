@@ -19,7 +19,8 @@ function obtenerSesion(token) {
 
         const user = {
             id: payload.id,
-            name: payload.name
+            name: payload.name,
+            role: payload.role
         };
         return { token, user };
     } catch (error) {
@@ -55,6 +56,7 @@ export function AuthProvider({ children }) {
 
         sessionStorage.setItem('token', nuevaSesion.token);
         setSesion(nuevaSesion);
+        return nuevaSesion.user;
     }
 
     function logout() {
@@ -67,6 +69,7 @@ export function AuthProvider({ children }) {
             token: sesion.token,
             user: sesion.user,
             autenticado: Boolean(sesion.token && sesion.user),
+            esAdmin: sesion.user?.role === 'admin',
             login,
             logout
         }}>

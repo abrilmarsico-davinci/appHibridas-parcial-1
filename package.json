@@ -1,19 +1,19 @@
 {
   "name": "api-peliculas-parcial-1",
   "version": "1.0.0",
-  "description": "API RESTful de películas - Parcial 1 Aplicaciones Híbridas",
+  "description": "API RESTful de películas - Final Aplicaciones Híbridas",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "seed": "node scripts/seed.js"
   },
   "keywords": [
     "api",
     "movies",
     "rest"
   ],
-  "author": "Tu Nombre",
+  "author": "Cusinier Candela, Marsico Abril",
   "license": "ISC",
   "type": "module",
   "dependencies": {

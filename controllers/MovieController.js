@@ -1,13 +1,46 @@
 import mongoose from 'mongoose';
-import Movie from '../models/Movie.js';
-import Genre from '../models/Genre.js';
+import Movie from '../models/movie.js';
+import Genre from '../models/genre.js';
 
 class MovieController {
+    // GET /api/movies -> todas las películas (BackOffice)
+    // Filtros opcionales por query: ?active=true&genre=<id>&title=<texto>&year=<año>
     async getAll(req, res) {
         try {
-            const movies = await Movie.find()
+            const { active, genre, title, year } = req.query;
+            const filtro = {};
+
+            if (active === 'true' || active === 'false') {
+                filtro.active = active === 'true';
+            }
+
+            if (genre) {
+                if (!mongoose.isValidObjectId(genre)) {
+                    return res.status(400).json({
+                        message: 'El parámetro "genre" debe ser un ID válido'
+                    });
+                }
+                filtro.genre = genre;
+            }
+
+            if (year) {
+                if (isNaN(Number(year))) {
+                    return res.status(400).json({
+                        message: 'El parámetro "year" debe ser un número'
+                    });
+                }
+                filtro.releaseYear = Number(year);
+            }
+
+            let movies = await Movie.find(filtro)
                 .populate('genre', 'name')
-                .populate('createdBy', 'name email');
+                .populate('createdBy', 'name email')
+                .sort({ createdAt: -1 });
+
+            if (title && title.trim() !== '') {
+                const texto = title.trim().toLowerCase();
+                movies = movies.filter((movie) => movie.title.toLowerCase().includes(texto));
+            }
 
             res.json({
                 message: 'success',
@@ -55,41 +88,34 @@ class MovieController {
 
     async create(req, res) {
         try {
-            const { title, genre, releaseYear, synopsis, director, rating, poster } = req.body;
-
-            if (!title || !genre || !releaseYear || !director) {
-                return res.status(400).json({
-                    message: 'Faltan campos obligatorios (title, genre, releaseYear, director)'
-                });
-            }
-
-            if (!mongoose.isValidObjectId(genre)) {
-                return res.status(400).json({
-                    message: 'El identificador de género no es válido'
-                });
-            }
+            const { title, genre, releaseYear, synopsis, director, duration, rating, poster, backdrop, trailer, active } = req.body;
 
             // Validamos que el género exista antes de crear la película
             const genreExists = await Genre.findById(genre);
             if (!genreExists) {
                 return res.status(404).json({
-                    message: 'El género no existe'
+                    message: 'El género no existe',
+                    errors: { genre: 'El género seleccionado no existe' }
                 });
             }
 
             const movie = await Movie.create({
-                title,
+                title: title.trim(),
                 genre,
                 releaseYear,
-                synopsis,
-                director,
-                rating,
-                poster,
+                synopsis: synopsis ? synopsis.trim() : '',
+                director: director.trim(),
+                duration: duration ? duration : null,
+                rating: rating !== undefined && rating !== '' ? rating : 0,
+                poster: poster ? poster.trim() : '',
+                backdrop: backdrop ? backdrop.trim() : '',
+                trailer: trailer ? trailer.trim() : '',
+                active: active !== undefined ? active : true,
                 createdBy: req.user.id
             });
 
             res.status(201).json({
-                message: 'success',
+                message: 'Película creada correctamente',
                 data: movie
             });
         } catch (error) {
@@ -110,45 +136,29 @@ class MovieController {
                 });
             }
 
-            const movie = await Movie.findById(id);
+            const { title, genre, releaseYear, synopsis, director, duration, rating, poster, backdrop, trailer, active } = req.body;
 
-            if (!movie) {
+            const genreExists = await Genre.findById(genre);
+            if (!genreExists) {
                 return res.status(404).json({
-                    message: 'Película no encontrada'
+                    message: 'El género no existe',
+                    errors: { genre: 'El género seleccionado no existe' }
                 });
             }
 
-            // Solo el usuario que creó la película puede modificarla
-            if (movie.createdBy.toString() !== req.user.id) {
-                return res.status(403).json({
-                    message: 'No tienes permiso para actualizar esta película'
-                });
-            }
-
-            const { title, genre, releaseYear, synopsis, director, rating, poster } = req.body;
-            const updateData = {};
-
-            if (title) updateData.title = title;
-            if (releaseYear) updateData.releaseYear = releaseYear;
-            if (synopsis !== undefined) updateData.synopsis = synopsis;
-            if (director) updateData.director = director;
-            if (rating !== undefined) updateData.rating = rating;
-            if (poster) updateData.poster = poster;
-
-            if (genre) {
-                if (!mongoose.isValidObjectId(genre)) {
-                    return res.status(400).json({
-                        message: 'El identificador de género no es válido'
-                    });
-                }
-                const genreExists = await Genre.findById(genre);
-                if (!genreExists) {
-                    return res.status(404).json({
-                        message: 'El género no existe'
-                    });
-                }
-                updateData.genre = genre;
-            }
+            const updateData = {
+                title: title.trim(),
+                genre,
+                releaseYear,
+                synopsis: synopsis ? synopsis.trim() : '',
+                director: director.trim(),
+                duration: duration ? duration : null,
+                rating: rating !== undefined && rating !== '' ? rating : 0,
+                poster: poster ? poster.trim() : '',
+                backdrop: backdrop ? backdrop.trim() : '',
+                trailer: trailer ? trailer.trim() : ''
+            };
+            if (active !== undefined) updateData.active = active;
 
             const updatedMovie = await Movie.findByIdAndUpdate(
                 id,
@@ -156,8 +166,14 @@ class MovieController {
                 { new: true, runValidators: true }
             );
 
+            if (!updatedMovie) {
+                return res.status(404).json({
+                    message: 'Película no encontrada'
+                });
+            }
+
             res.json({
-                message: 'success',
+                message: 'Película actualizada correctamente',
                 data: updatedMovie
             });
         } catch (error) {
@@ -178,7 +194,7 @@ class MovieController {
                 });
             }
 
-            const movie = await Movie.findById(id);
+            const movie = await Movie.findByIdAndDelete(id);
 
             if (!movie) {
                 return res.status(404).json({
@@ -186,101 +202,13 @@ class MovieController {
                 });
             }
 
-            // Solo el usuario que creó la película puede eliminarla
-            if (movie.createdBy.toString() !== req.user.id) {
-                return res.status(403).json({
-                    message: 'No tienes permiso para eliminar esta película'
-                });
-            }
-
-            await Movie.findByIdAndDelete(id);
-
             res.json({
-                message: 'success'
+                message: 'Película eliminada correctamente'
             });
         } catch (error) {
             console.error(error);
             res.status(500).json({
                 message: 'Error al eliminar película'
-            });
-        }
-    }
-
-    async searchByTitle(req, res) {
-        try {
-            const { title } = req.query;
-
-            if (!title || title.trim() === '') {
-                return res.status(400).json({
-                    message: 'El parámetro "title" es obligatorio'
-                });
-            }
-
-            const movies = await Movie.find().populate('genre', 'name');
-            const result = movies.filter(
-                (movie) => movie.title.toLowerCase().includes(title.trim().toLowerCase())
-            );
-
-            res.json({
-                message: 'success',
-                data: result
-            });
-        } catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: 'Error en la búsqueda'
-            });
-        }
-    }
-
-    async filterByYear(req, res) {
-        try {
-            const { year } = req.query;
-
-            if (!year || isNaN(Number(year))) {
-                return res.status(400).json({
-                    message: 'El parámetro "year" es obligatorio y debe ser un número'
-                });
-            }
-
-            const movies = await Movie.find({ releaseYear: Number(year) })
-                .populate('genre', 'name')
-                .sort({ title: 1 });
-
-            res.json({
-                message: 'success',
-                data: movies
-            });
-        } catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: 'Error en el filtro'
-            });
-        }
-    }
-
-    async filterByGenre(req, res) {
-        try {
-            const { genre } = req.query;
-
-            if (!genre || !mongoose.isValidObjectId(genre)) {
-                return res.status(400).json({
-                    message: 'El parámetro "genre" debe ser un ID válido'
-                });
-            }
-
-            const movies = await Movie.find({ genre })
-                .populate('genre', 'name')
-                .sort({ title: 1 });
-
-            res.json({
-                message: 'success',
-                data: movies
-            });
-        } catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: 'Error en el filtro'
             });
         }
     }
