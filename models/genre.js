@@ -13,7 +13,8 @@ const genreSchema = new mongoose.Schema(
         description: {
             type: String,
             trim: true,
-            maxlength: [500, 'La descripción no puede exceder 500 caracteres']
+            maxlength: [500, 'La descripción no puede exceder 500 caracteres'],
+            default: ''
         },
         active: {
             type: Boolean,
