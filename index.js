@@ -13,7 +13,7 @@ app.use(express.urlencoded());
 app.use(express.json());
 app.use(express.static('public'));
 
-const port = process.env.PORT;
+const port = process.env.PORT || 3000;
 connectDB();
 
 routerAPI(app);

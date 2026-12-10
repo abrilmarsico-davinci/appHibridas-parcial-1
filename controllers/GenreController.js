@@ -1,12 +1,25 @@
 import mongoose from 'mongoose';
-import Genre from '../models/Genre.js';
-import Movie from '../models/Movie.js';
+import Genre from '../models/genre.js';
+import Movie from '../models/movie.js';
 
 class GenreController {
+    // GET /api/genres -> todos los géneros (BackOffice)
+    // Filtros opcionales por query: ?active=true&name=<texto>
     async getAll(req, res) {
         try {
-            const genres = await Genre.find({ active: true })
-                .select('name description createdAt');
+            const { active, name } = req.query;
+            const filtro = {};
+
+            if (active === 'true' || active === 'false') {
+                filtro.active = active === 'true';
+            }
+
+            let genres = await Genre.find(filtro).sort({ name: 1 });
+
+            if (name && name.trim() !== '') {
+                const texto = name.trim().toLowerCase();
+                genres = genres.filter((genre) => genre.name.toLowerCase().includes(texto));
+            }
 
             res.json({
                 message: 'success',
@@ -50,15 +63,36 @@ class GenreController {
         }
     }
 
-    async create(req, res) {
+    // GET /api/genres/:id/movies -> películas visibles de un género
+    async getMovies(req, res) {
         try {
-            const { name, description } = req.body;
+            const { id } = req.params;
 
-            if (!name || typeof name != 'string' || !name.trim()) {
+            if (!mongoose.isValidObjectId(id)) {
                 return res.status(400).json({
-                    message: 'El nombre del género es obligatorio'
+                    message: 'ID inválido'
                 });
             }
+
+            const movies = await Movie.find({ genre: id, active: true })
+                .populate('genre', 'name')
+                .sort({ title: 1 });
+
+            res.json({
+                message: 'success',
+                data: movies
+            });
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({
+                message: 'Error al obtener las películas del género'
+            });
+        }
+    }
+
+    async create(req, res) {
+        try {
+            const { name, description, active } = req.body;
 
             // Verificamos que no exista otro género con el mismo nombre (sin importar mayúsculas)
             const genres = await Genre.find();
@@ -67,18 +101,20 @@ class GenreController {
             );
 
             if (existingGenre) {
-                return res.status(400).json({
-                    message: 'El género ya existe'
+                return res.status(409).json({
+                    message: 'El género ya existe',
+                    errors: { name: 'Ya existe un género con ese nombre' }
                 });
             }
 
             const genre = await Genre.create({
                 name: name.trim(),
-                description: description ? description.trim() : ''
+                description: description ? description.trim() : '',
+                active: active !== undefined ? active : true
             });
 
             res.status(201).json({
-                message: 'success',
+                message: 'Género creado correctamente',
                 data: genre
             });
         } catch (error) {
@@ -100,16 +136,24 @@ class GenreController {
                 });
             }
 
-            const updateData = {};
-            if (name) updateData.name = name.trim();
-            if (description !== undefined) updateData.description = description.trim();
-            if (active !== undefined) updateData.active = active;
+            // El nuevo nombre no puede repetirse con el de otro género
+            const genres = await Genre.find({ _id: { $ne: id } });
+            const existingGenre = genres.find(
+                (genre) => genre.name.toLowerCase() === name.trim().toLowerCase()
+            );
 
-            if (Object.keys(updateData).length === 0) {
-                return res.status(400).json({
-                    message: 'Proporcione al menos un campo para actualizar'
+            if (existingGenre) {
+                return res.status(409).json({
+                    message: 'El género ya existe',
+                    errors: { name: 'Ya existe un género con ese nombre' }
                 });
             }
+
+            const updateData = {
+                name: name.trim(),
+                description: description ? description.trim() : ''
+            };
+            if (active !== undefined) updateData.active = active;
 
             const genre = await Genre.findByIdAndUpdate(
                 id,
@@ -124,7 +168,7 @@ class GenreController {
             }
 
             res.json({
-                message: 'success',
+                message: 'Género actualizado correctamente',
                 data: genre
             });
         } catch (error) {
@@ -146,11 +190,11 @@ class GenreController {
             }
 
             // No permitimos borrar un género que tenga películas asociadas
-            const moviesWithGenre = await Movie.find({ genre: id });
+            const cantidad = await Movie.countDocuments({ genre: id });
 
-            if (moviesWithGenre.length > 0) {
+            if (cantidad > 0) {
                 return res.status(400).json({
-                    message: `No se puede eliminar el género. Hay ${moviesWithGenre.length} película(s) asociada(s)`
+                    message: `No se puede eliminar el género. Hay ${cantidad} película(s) asociada(s)`
                 });
             }
 
@@ -163,64 +207,12 @@ class GenreController {
             }
 
             res.json({
-                message: 'success'
+                message: 'Género eliminado correctamente'
             });
         } catch (error) {
             console.error(error);
             res.status(500).json({
                 message: 'Error al eliminar el género'
-            });
-        }
-    }
-
-    async searchByName(req, res) {
-        try {
-            const { name } = req.query;
-
-            if (!name || name.trim() === '') {
-                return res.status(400).json({
-                    message: 'El parámetro "name" es obligatorio'
-                });
-            }
-
-            const genres = await Genre.find({ active: true });
-            const result = genres.filter(
-                (genre) => genre.name.toLowerCase().includes(name.trim().toLowerCase())
-            );
-
-            res.json({
-                message: 'success',
-                data: result
-            });
-        } catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: 'Error en la búsqueda'
-            });
-        }
-    }
-
-    async filterByActive(req, res) {
-        try {
-            const { active } = req.query;
-
-            if (active === undefined) {
-                return res.status(400).json({
-                    message: 'El parámetro "active" es obligatorio (true o false)'
-                });
-            }
-
-            const isActive = active === 'true';
-            const genres = await Genre.find({ active: isActive });
-
-            res.json({
-                message: 'success',
-                data: genres
-            });
-        } catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: 'Error en el filtro'
             });
         }
     }
