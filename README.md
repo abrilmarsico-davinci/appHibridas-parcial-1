@@ -16,8 +16,8 @@ Aplicación MERN (MongoDB, Express, React, Node.js) para gestionar un catálogo 
 
 ## Deploy
 
-- **Frontend:** `URL_DEL_FRONTEND`
-- **API:** `URL_DE_LA_API`
+- **Frontend:** https://peliculas-app-davinci.vercel.app
+- **API:** https://peliculas-app-api-n1dx.onrender.com
 
 Usuario administrador de prueba:
 
