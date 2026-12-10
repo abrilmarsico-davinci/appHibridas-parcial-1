@@ -12,34 +12,25 @@ class AuthController {
         try {
             const { name, email, password } = req.body;
 
-            if (!name || !email || !password) {
-                return res.status(400).json({
-                    message: 'Por favor ingresa email, contraseña y nombre'
-                });
-            }
-
-            if (typeof password != 'string' || password.length < 6) {
-                return res.status(400).json({
-                    message: 'La contraseña debe tener al menos 6 caracteres'
-                });
-            }
-
-            const exists = await User.findOne({ email: email.toLowerCase() });
+            const exists = await User.findOne({ email: email.toLowerCase().trim() });
             if (exists) {
                 return res.status(409).json({
-                    message: 'El usuario ya existe'
+                    message: 'El usuario ya existe',
+                    errors: { email: 'Ya existe una cuenta con ese email' }
                 });
             }
 
             const hashedPassword = await bcrypt.hash(password, 10);
+            // Desde el registro público siempre se crean usuarios con rol "user"
             const newUser = await User.create({
-                name,
+                name: name.trim(),
                 email,
-                password: hashedPassword
+                password: hashedPassword,
+                role: 'user'
             });
 
             res.status(201).json({
-                message: 'success',
+                message: 'Usuario registrado correctamente',
                 data: {
                     id: newUser._id,
                     name: newUser.name,
@@ -58,29 +49,25 @@ class AuthController {
         try {
             const { email, password } = req.body;
 
-            if (!email || !password) {
-                return res.status(400).json({
-                    message: 'Por favor ingresa email y contraseña'
-                });
-            }
-
-            const user = await User.findOne({ email: email.toLowerCase() });
+            const user = await User.findOne({ email: email.toLowerCase().trim() });
             if (!user) {
                 return res.status(401).json({
-                    message: 'Credenciales Invalidas'
+                    message: 'Credenciales inválidas'
                 });
             }
 
             const isValid = await bcrypt.compare(password, user.password);
             if (!isValid) {
                 return res.status(401).json({
-                    message: 'Credenciales Invalidas'
+                    message: 'Credenciales inválidas'
                 });
             }
 
+            // Agregamos el rol en el payload para saber qué puede hacer el usuario
             const payload = {
                 id: user._id,
-                name: user.name
+                name: user.name,
+                role: user.role
             };
 
             const token = jwt.sign(payload, SECRET_KEY, { expiresIn: '1h' });
